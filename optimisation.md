@@ -10,12 +10,12 @@ From my experience, and from what I see of recent ports, LLMs make several core 
 As any quick search will tell you, the PSP has a 333MHz MIPS CPU called Allegrex, 32 / 64MB RAM and a GPU called the GE with 2MB RAM. Both GE and bus are clocked at exactly half the CPU speed, so at 333MHz, bus and GPU are 166MHz.
 
 Or is that really it? The PSP has several other hardware features that LLMs are typically not aware of.
-1. VRAM is actually increased to 4MB on PSP-2000 onwards, coinciding with the doubling of main RAM to 64MB. This can be [accessed by homebrew](https://github.com/mcidclan/psp-undocumented-sorcery/tree/main/edram-0x400000) and apps like DaedalusX64 and OOT-psp do so.
-2. The PSP has a second 333MHz CPU called the Media Engine. This is effectively the same chip as Allegrex, except without a VFPU. It has its own 2MB (PSP-1000) / 4MB (PSP-2000+) RAM.
-3. Within the ME, there is a chip called the Virtual Mobile Engine (VME). This is adapted directly from Sony's early 2000s Walkmans; it is a reprogrammable and highly efficient chip.
-4. The PSP also has 16KB of scratchpad (SRAM). This can be used to modestly alleviate CPU cache pressure but should be treated situationally.
-5. The PSP also has encryption and cryptography hardware called Kirk and Spock, after Star Trek. This is useful if you are hashing, eg. SHA1, and is nicer than a CPU implementation in software.
-6. The PSP's VFPU is essential to good 3D performance. It performs T&L operations up to 8x faster than the CPU alone, and is well documented with a wide range of features.
+1. **VRAM** is actually increased to **4MB** on PSP-2000 onwards, coinciding with the doubling of main RAM to 64MB. This can be [accessed by homebrew](https://github.com/mcidclan/psp-undocumented-sorcery/tree/main/edram-0x400000) and apps like DaedalusX64 and OOT-psp do so.
+2. The PSP has a second 333MHz CPU called the **Media Engine**. This is effectively the same chip as Allegrex, except without a VFPU. It has its own 2MB (PSP-1000) / 4MB (PSP-2000+) RAM.
+3. Within the ME, there is a chip called the **Virtual Mobile Engine** (VME). This is adapted directly from Sony's early 2000s Walkmans; it is a reprogrammable and highly efficient chip.
+4. The PSP's **VFPU** is essential to 3D performance. It performs supported math operations up to 8x faster than Allegrex alone, and is well documented with a wide range of features.
+5. The PSP also has 16KB of scratchpad (SRAM). This can be used to modestly alleviate CPU cache pressure but should be treated situationally.
+6. The PSP also has encryption and cryptography hardware called Kirk and Spock, after Star Trek. This is useful if you are hashing, eg. SHA1, and is nicer than a CPU implementation in software.
 
 So there are in fact several important areas that a naive application will not be aware of. It is important to be aware of them; an additional 2MB VRAM and a second high performance CPU lie entirely in the dark to most developers.
 
