@@ -23,28 +23,17 @@ So there are in fact several important areas that a naive application will not b
 
 This deserves its own section. The Media Engine really is just a slightly cut version of the main CPU, and many new developers are entirely unaware of it. In commercial games, they were exposed only through a high level abstraction; developers were not allowed to write custom code to it. That is not so anymore! Developers can use the original libraries to cheaply decode media such as ATRAC audio and h264 video - and save a lot of CPU time - but also write custom code.
 
-Custom code to the ME is tricky because it is not coherent the way a second CPU core would be. Work sent to the ME has to be asynchronous, like audio, or else wait for Allegrex - in which case Allegrex is probably faster on its own. It also breaks PPSSPP compatibility because PPSSPP can only emulate the ME via HLE; unexpected usage crashes. (As a rule of thumb, that means until PPSSPP gets an accurate LLE ME - if your code works on PPSSPP, it's not maximising the PSP!)
-
-Tasks that can be performed in parallel gain huge performance this way. GBAdhoc has a good example; instead of rendering the emulated GBA screen on Allegrex, it hands the graphics over to ME, so that it can render the previous frame while Allegrex is already preparing the next one. This costs 1 frame of input latency as it is "behind" by 1 frame, but rendering time in Advance Wars improved from 12.5ms to 5.9ms - over 100% faster performance. An LLM-generated document about this technique was published by the developer and is [available to read here](https://gbadhoc.rayquaza.ca/docs/media-engine-renderer/).
+Tasks that can be performed in parallel gain huge performance this way. GBAdhoc has a good example; instead of rendering the emulated GBA screen on Allegrex, it hands the graphics over to ME, so that it can render the previous frame while Allegrex is already preparing the next one. This costs 1 frame of input latency as it is "behind" by 1 frame, but rendering time in Advance Wars improved from 12.5ms to 5.9ms - over 100% faster performance. An LLM-generated document about this technique was published by the developer and is [available to read here](https://gbadhoc.rayquaza.ca/docs/media-engine-renderer/). Similarly, OOT-PSP now also [performs parallel texture conversion on the ME](https://github.com/z2442/oot-PSP/commit/b6c4ce289290447c9de12c133f5414d979e1afd6) based on mcidclan's gu-shared-list code.
 
 The lesson is to think in terms of pipelines, not functions. The ME is very useful when it can perform substantial work that is decoupled from Allegrex's immediate task. mcidclan's [Media Engine custom core](https://github.com/mcidclan/psp-media-engine-custom-core) is currently the most useful library for providing access to the ME.
 
-A research note: Sony's own PS1 emulator, POPS, has an even further optimised system that is not well understood yet at the time of writing (8 OCT 2026).
-Rather than periodically sending audio mixing jobs to the ME, POPS runs the PS1's entire SPU emulator on the ME. The ME independently generates and processes SPU audio while Allegrex maintains the emulated SPU's register interface, and communicates changes through shared memory. The ME can advance the audio subsystem itself.
-
-This architecture can be applicable beyond audio, particularly to emulators whose original hardware contains independent processors or peripherals. However, it demands careful management. Further disassembly of POPS is required to understand how Sony actually did it - and doing so could benefit the whole scene! - but the idea can be experimented with today. The only public documentation is on [PS Dev Wiki](https://www.psdevwiki.com/psp/POPS).
-
 ### VME
 
-The VME is only recently becoming understood, but it's a very versatile chip. It's an efficient reprogrammable CGRA with a 24-bit bus and 4 PEs (processing elements). Its usage is potentially far more interesting than just media! As mcidclan has discovered, these PEs can be reprogrammed to perform virtually any repeated operation. In his experiments, he found ways of using the VMEs for:
+The VME is only recently becoming understood, but it's a very versatile piece of hardware. It's an efficient reprogrammable CGRA with a 24-bit bus and 4 PEs (processing elements). Its usage is potentially far more interesting than just media! As mcidclan has discovered, these PEs can be reprogrammed to perform virtually any repetitive arithmetic. In his experiments, he found ways of using the VMEs for texture processing, neural networks and matrix multiplication. His [VME samples](https://github.com/mcidclan/psp-virtual-mobile-engine-ext) are available here, and his [overview](https://github.com/mcidclan/re-engineered/blob/main/vme-cracking-the-unknown/cracking-the-unknown-the-quest-for-the-vme-v2.0.md) is a useful working history of the VME.
 
-- Texture processing
-- Pico AI neural networks
-- Matrix multiplication and batching
+He developed a fantastic toolkit for programming the VME called [VME2 Next Level](https://github.com/Th6uD1nk/vme2-next-level) that is, in my opinion, a must-have for any PSP developer looking to push the hardware. It has a whole array of host tools that let you develop, debug and check VME code on your PC. I used it for Star Fox 64 ([see here](https://github.com/TheMrIron2/sf64-psp/pull/8)), and I cut down the ME's audio processing time from 7ms to 5ms just by moving the envelope mixer from the ME to the VME. It's enormously powerful when it is configured correctly and is given a suitable workload; it should absolutely be considered as a valuable accelerator for any work being performed by the Media Engine.
 
-This is not an exhaustive set of uses for the VME and it is still very much experimental. The primary problem is locality; the VME is not going to perform these arbitrary operations faster than equivalents on the VFPU, even if it is faster than the ME in scalar. It will therefore accelerate ME operations well, but is an unintuitive solution for tasks that are on the Allegrex side. It may provide an excellent playground for a developer eager to try and accelerate ME code or find new hardware solutions. His [VME samples](https://github.com/mcidclan/psp-virtual-mobile-engine-ext) are available here.
-
-Please additionally refer to mcidclan's [excellent technical investigation](https://github.com/mcidclan/psp-media-engine-cracking-the-unknown/blob/main/the-psp-virtual-mobile-engine/the-virtual-mobile-engine.md) of the chip's specifics, which is the basis for most of our current knowledge.
+The primary caution is setup cost. The VME is not suited to accelerating little individual pieces. It can perform the arithmetic in hardware very fast, but that gain can be erased by transfer and setup costs. Give it a pipeline.
 
 ## Scratchpad
 
@@ -142,6 +131,12 @@ Hrydgard documented a technique used by commercial developers who wanted to maxi
 He also warns against triangle strips, save for heavy geometry, as smaller strips are penalised on PSP. If you're writing raw display lists, you can just write PRIM commands sequentially without re-specifying the vertex buffer pointer and it will auto-increment, which is a useful trick. His "Tips for developing for the PSP" document is the source of that particular trick and elaborates on it slightly - it can be used for indexed draws too but as discussed earlier indexed work should be treated sceptically. In his words; "Avoid index buffers, use sequences of strips, use [MeshOptimizer](https://github.com/zeux/meshoptimizer) to split your meshes into strips optimally."
 
 The GE does support 4 hardware lights, but they are costly. Each additional light adds per-vertex costs, but it's much, much faster than doing lighting on the CPU, even with VFPU.
+
+You can substantially improve the performance of your application by thinking of the PSP as **three active pipelines**; _CPU_ (Allegrex + VFPU), _Media Engine_ (ME + VME) and _GE_ (GPU). Some simple rules:
+
+- __If it can be done on the GE, do it.__ The GE will *always* perform faster in hardware than any of the processors can in software. Accept approximations on GE whenever you can.
+- If it can be done in parallel, __use the ME__. The ME is wonderful for asynchronous processing, being effectively a second Allegrex. Don't leave it empty.
+- If your ME task involves repetitive arithmetic, __use the VME__. Its reconfigurable architecture allows you to chain arithmetic operations together in hardware rather than perform them in software.
 
 ## Debugging
 
