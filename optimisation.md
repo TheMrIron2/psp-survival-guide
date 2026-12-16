@@ -3,7 +3,7 @@
 I see a lot of developers streaming into the PSP with the advent of LLM-assisted and vibecoded programming. The enthusiasm is great, and I am happy to see that.
 But there are a lot of platform specifics that neither a new developer nor an LLM will be appropriately equipped for.
 
-From my experience, and from what I see of recent ports, LLMs make several core misunderstandings of how the PSP should be optimised for, either due to lack of knowledge or modern assumptions. This is a working document and I've written it myself; you may read it for your own benefit or just pass it to an LLM. Either way, the quality of your PSP software should improve. This document is not ordered and should be read in its entirety; its learnings can then be applied to the most relevant bottlenecks of your software.
+From my experience, and from what I see of recent ports, LLMs make several core misunderstandings of how the PSP should be optimised for, either due to lack of knowledge or modern assumptions. This is a working document and I've written it myself; you may read it for your own benefit or just pass it to an LLM. Either way, the quality of your PSP software should improve.
 
 ## Hardware
 
@@ -12,12 +12,18 @@ As any quick search will tell you, the PSP has a 333MHz MIPS CPU called Allegrex
 Or is that really it? The PSP has several other hardware features that LLMs are typically not aware of.
 1. VRAM is actually increased to 4MB on PSP-2000 onwards, coinciding with the doubling of main RAM to 64MB. This can be [accessed by homebrew](https://github.com/mcidclan/psp-undocumented-sorcery/tree/main/edram-0x400000) and apps like DaedalusX64 and OOT-psp do so.
 2. The PSP has a second 333MHz CPU called the Media Engine. This is effectively the same chip as Allegrex, except without a VFPU. It has its own 2MB (PSP-1000) / 4MB (PSP-2000+) RAM.
-3. Within the ME, there is a chip called the Virtual Mobile Engine (VME). This is taken directly from Sony's early 2000s Walkmans; it is a reprogrammable and highly efficient chip.
+3. Within the ME, there is a chip called the Virtual Mobile Engine (VME). This is adapted directly from Sony's early 2000s Walkmans; it is a reprogrammable and highly efficient chip.
 4. The PSP also has 16KB of scratchpad (SRAM). This can be used to modestly alleviate CPU cache pressure but should be treated situationally.
 5. The PSP also has encryption and cryptography hardware called Kirk and Spock, after Star Trek. This is useful if you are hashing, eg. SHA1, and is nicer than a CPU implementation in software.
 6. The PSP's VFPU is essential to good 3D performance. It performs T&L operations up to 8x faster than the CPU alone, and is well documented with a wide range of features.
 
 So there are in fact several important areas that a naive application will not be aware of. It is important to be aware of them; an additional 2MB VRAM and a second high performance CPU lie entirely in the dark to most developers.
+
+You can substantially improve the performance of your application by thinking of the PSP as **three active pipelines**; _CPU_ (Allegrex + VFPU), _Media Engine_ (ME + VME) and _GE_ (GPU). Some simple rules:
+
+- __If it can be done on the GE, do it.__ The GE will *always* perform faster in hardware than any of the processors can in software. Accept approximations on GE whenever you can.
+- If it can be done in parallel, __use the ME__. The ME is wonderful for asynchronous processing, being effectively a second Allegrex. Don't leave it empty.
+- If your ME task involves repetitive arithmetic, __use the VME__. Its reconfigurable architecture allows you to chain arithmetic operations together in hardware rather than perform them in software.
 
 ## Media Engine & VME
 
@@ -131,12 +137,6 @@ Hrydgard documented a technique used by commercial developers who wanted to maxi
 He also warns against triangle strips, save for heavy geometry, as smaller strips are penalised on PSP. If you're writing raw display lists, you can just write PRIM commands sequentially without re-specifying the vertex buffer pointer and it will auto-increment, which is a useful trick. His "Tips for developing for the PSP" document is the source of that particular trick and elaborates on it slightly - it can be used for indexed draws too but as discussed earlier indexed work should be treated sceptically. In his words; "Avoid index buffers, use sequences of strips, use [MeshOptimizer](https://github.com/zeux/meshoptimizer) to split your meshes into strips optimally."
 
 The GE does support 4 hardware lights, but they are costly. Each additional light adds per-vertex costs, but it's much, much faster than doing lighting on the CPU, even with VFPU.
-
-You can substantially improve the performance of your application by thinking of the PSP as **three active pipelines**; _CPU_ (Allegrex + VFPU), _Media Engine_ (ME + VME) and _GE_ (GPU). Some simple rules:
-
-- __If it can be done on the GE, do it.__ The GE will *always* perform faster in hardware than any of the processors can in software. Accept approximations on GE whenever you can.
-- If it can be done in parallel, __use the ME__. The ME is wonderful for asynchronous processing, being effectively a second Allegrex. Don't leave it empty.
-- If your ME task involves repetitive arithmetic, __use the VME__. Its reconfigurable architecture allows you to chain arithmetic operations together in hardware rather than perform them in software.
 
 ## Debugging
 
