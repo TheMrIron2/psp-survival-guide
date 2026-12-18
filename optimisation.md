@@ -136,7 +136,13 @@ Hrydgard documented a technique used by commercial developers who wanted to maxi
 
 He also warns against triangle strips, save for heavy geometry, as smaller strips are penalised on PSP. If you're writing raw display lists, you can just write PRIM commands sequentially without re-specifying the vertex buffer pointer and it will auto-increment, which is a useful trick. His "Tips for developing for the PSP" document is the source of that particular trick and elaborates on it slightly - it can be used for indexed draws too but as discussed earlier indexed work should be treated sceptically. In his words; "Avoid index buffers, use sequences of strips, use [MeshOptimizer](https://github.com/zeux/meshoptimizer) to split your meshes into strips optimally."
 
-The GE does support 4 hardware lights, but they are costly. Each additional light adds per-vertex costs, but it's much, much faster than doing lighting on the CPU, even with VFPU.
+### The Case for 222MHz
+
+Test at 222MHz. Yes, really. Few PSP developers nowadays target 222MHz because more speed is available to them, but 333MHz conceals pain points that become much easier to diagnose at the standard 222MHz. Not only does this encourage better systems engineering but you will find silent performance taxes that will make your 333MHz gameplay a lot smoother. If your game runs well at 222MHz, you have mastered the PSP.
+
+In developing Star Fox 64, I found 222MHz to be invaluable in finding real pain points that were cloaked as generic CPU load. Actor and object frontend time on Allegrex spiked, bringing performance down from 60 to 40FPS, even when little else happened on-screen. This was being hidden as CPU load at 333MHz, but at 222MHz, I found that memory pressure was a bottleneck - and in synthetic tests I found that the penalty for memory contention was 2.25x worse at 222MHz, which penalised the CPU. This was a real silent problem at 333MHz! It was easy to find this at 222MHz because the GPU and memory bus scale with CPU speed, so they both dropped to 111MHz. This encouraged me to find memory solutions that I would have otherwise not have investigated.
+
+This made me reopen scratchpad, and by filling it with hot functions, I saved up to 2.59ms of CPU time at 222MHz. It made me investigate the ME's local eDRAM, which I had left on the table almost entirely up to that point. The point is this; 222MHz testing made me come up with new, better solutions for the whole system.
 
 ## Debugging
 
